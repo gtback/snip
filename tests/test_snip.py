@@ -25,9 +25,9 @@ def test_args_exit_and_home(clip, capsys):
     rc = cli.main(["echo hi", "false", "echo $HOME"])
     assert rc == 0
     out = clip[0]
-    assert out.startswith("$ echo hi\nhi\n$ false\n# exit 1\n$ echo $HOME\n")
+    assert out.startswith("$ echo hi\nhi\n\n$ false\n# exit 1\n\n$ echo $HOME\n")
     assert out.endswith("\n~\n")
-    assert "copied 3 commands, 6 lines (1 non-zero exit)" in capsys.readouterr().err
+    assert "copied 3 commands, 8 lines (1 non-zero exit)" in capsys.readouterr().err
 
 
 def test_status_hides_zero_exits_and_singulars(clip, capsys):
@@ -57,7 +57,7 @@ def test_status_colored_on_tty(clip, monkeypatch):
 
 def test_state_persists(clip):
     cli.main(["cd /", "pwd"])
-    assert clip[0] == "$ cd /\n$ pwd\n/\n"
+    assert clip[0] == "$ cd /\n\n$ pwd\n/\n"
 
 
 def test_no_aliases_or_rc(clip, monkeypatch, tmp_path):

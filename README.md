@@ -12,8 +12,9 @@ copies the result to the clipboard.
 
 - **Clean environment:** commands run in `bash --noprofile --norc`, so no aliases,
   functions or prompt from your shell leak in. Your environment variables are kept.
-- **Plain transcript:** a `$ cmd` line before each command, output below it, and a
-  `# exit N` line after any command that fails. No code fence.
+- **Plain transcript:** a `$ cmd` line before each command, output below it, a
+  blank line between commands, and a `# exit N` line after any command that
+  fails. No code fence.
 - **One session:** all commands share a bash session, so `cd` and `export` carry
   over between steps.
 - **Flexible input:** commands as arguments, one per line on stdin, or typed into

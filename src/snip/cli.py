@@ -107,10 +107,12 @@ def read_editor(initial=""):
 def build_driver(commands):
     """Bash script that echoes each command, runs it, and reports failures."""
     parts = []
-    for cmd in commands:
+    for i, cmd in enumerate(commands):
         q = shlex.quote(cmd)
+        # Blank line between commands, none before the first.
+        sep = "printf '\\n'\n" if i else ""
         parts.append(
-            f"printf '$ %s\\n' {q}\n"
+            f"{sep}printf '$ %s\\n' {q}\n"
             f"eval {q}\n"
             "rc=$?; [ $rc -eq 0 ] || printf '# exit %d\\n' $rc\n"
         )
