@@ -133,6 +133,30 @@ def test_alias_expansion(clip, monkeypatch):
     assert clip[0] == "$ echo hello there | tr a-z A-Z\nHELLO THERE\n"
 
 
+def test_git_aliased_to_hub_shows_git(clip, monkeypatch, tmp_path, capsys):
+    (tmp_path / "bin").mkdir()
+    hub = tmp_path / "bin" / "hub"
+    hub.write_text('#!/bin/sh\necho hub-ran "$@"\n')
+    hub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    monkeypatch.setenv("SNIP_ALIASES", "alias git=hub\nalias gs='git status'\n")
+    cli.main(["git log", "gs", "git clone elastic/snip", "git add x"])
+    assert clip[0].startswith(
+        "$ git log\nhub-ran log\n\n$ git status\nhub-ran status\n"
+    )
+    assert "$ git clone elastic/snip\nhub-ran clone elastic/snip\n" in clip[0]
+    err = capsys.readouterr().err
+    assert err.count("hub-only syntax") == 1
+    assert "hub-only syntax in command 3; confirm before sharing\n" in err
+
+
+def test_hub_warning_omits_number_for_one_command(clip, monkeypatch, capsys):
+    monkeypatch.setenv("SNIP_ALIASES", "alias git=hub\n")
+    monkeypatch.setattr(cli, "run", lambda commands: "")
+    cli.main(["git pr"])
+    assert "snip: hub-only syntax; confirm before sharing\n" in capsys.readouterr().err
+
+
 def test_args_are_stripped(clip):
     cli.main(["\techo hi \n"])
     assert clip[0] == "$ echo hi\nhi\n"

@@ -125,3 +125,26 @@ def expand_aliases(cmd, aliases, _seen=frozenset()):
         out.append(c)
         i += 1
     return "".join(out)
+
+
+# `git` is commonly aliased to hub, a wrapper whose extra commands and
+# `owner/repo` shorthands don't work in plain git.
+_HUB_COMMANDS = (
+    "browse|ci-status|compare|create|delete|fork|issue|pr|pull-request|release|sync"
+)
+_HUB_ARG = r"(?:\s+\S+)*?\s+[\w][\w.-]*/[\w.-]+(?:\s|$)"
+_HUB_RE = re.compile(
+    rf"(?:^|[|&;(`\n])\s*hub\s+(?:(?:{_HUB_COMMANDS})(?:\s|$)"
+    rf"|(?:clone|fetch|remote\s+add\s+\S+|submodule\s+add){_HUB_ARG})"
+)
+
+
+def display_aliases(aliases):
+    """Aliases for the transcript: `git` stays `git` when it is aliased to hub."""
+    value = aliases.get("git", "").split()
+    return {**aliases, "git": "git"} if value[:1] == ["hub"] else aliases
+
+
+def uses_hub_only(cmd):
+    """True if an expanded command uses hub syntax that plain git lacks."""
+    return bool(_HUB_RE.search(cmd))

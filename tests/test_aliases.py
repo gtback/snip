@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-from snip.aliases import expand_aliases, parse_aliases
+import pytest
+
+from snip.aliases import display_aliases, expand_aliases, parse_aliases, uses_hub_only
 
 A = {"k": "kubectl", "ll": "ls -l", "ls": "ls --color", "g": "k get"}
 
@@ -70,3 +72,41 @@ def test_verbatim_whitespace_and_continuations():
 
 def test_no_aliases():
     assert expand_aliases("k get", {}) == "k get"
+
+
+def test_display_aliases_keeps_git_when_hub():
+    a = {"git": "hub", "gs": "git status"}
+    assert expand_aliases("gs && git log", a) == "hub status && hub log"
+    d = display_aliases(a)
+    assert expand_aliases("gs && git log", d) == "git status && git log"
+    assert display_aliases({"git": "git -c x=y"}) == {"git": "git -c x=y"}
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "hub pull-request -m x",
+        "hub browse",
+        "hub clone elastic/snip",
+        "hub clone -b main elastic/snip dir",
+        "hub remote add gtback gtback/snip",
+        "echo a && hub fork",
+    ],
+)
+def test_hub_only(cmd):
+    assert uses_hub_only(cmd)
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "hub status",
+        "hub clone https://github.com/a/b",
+        "hub clone git@github.com:a/b.git",
+        "hub clone ./a/b",
+        "hub remote add origin /srv/repo",
+        "echo hub pr",
+    ],
+)
+def test_not_hub_only(cmd):
+    assert not uses_hub_only(cmd)

@@ -58,7 +58,10 @@ contains a secret (GitHub/AWS/Slack tokens, bearer tokens, JWTs, private keys),
 `snip` reports the line numbers, copies nothing and exits non-zero.
 
 Aliases are expanded to their definitions (see Shell integration), so the
-transcript shows commands a reader can actually run.
+transcript shows commands a reader can actually run. The exception is `git`
+aliased to `hub`: `hub` runs, but the transcript shows `git`. If a command uses
+hub-only syntax (`hub pull-request`, `clone owner/repo`, ...), `snip` warns so
+you can check the transcript before sharing it.
 
 | Flag | Effect |
 | ---- | ------ |

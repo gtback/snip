@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 from snip import __version__
-from snip.aliases import expand_aliases, parse_aliases
+from snip.aliases import display_aliases, expand_aliases, parse_aliases, uses_hub_only
 
 EDITOR_HEADER = """\
 # snip: commands go above, one per line; save and quit to run them.
@@ -105,14 +105,18 @@ def read_editor(initial=""):
 
 
 def build_driver(commands):
-    """Bash script that echoes each command, runs it, and reports failures."""
+    """Bash script that echoes each command, runs it, and reports failures.
+
+    Each command is a (shown, run) pair; they differ when aliases are displayed
+    differently from how they run.
+    """
     parts = []
-    for i, cmd in enumerate(commands):
-        q = shlex.quote(cmd)
+    for i, (shown, cmd) in enumerate(commands):
+        q, qs = shlex.quote(cmd), shlex.quote(shown)
         # Blank line between commands, none before the first.
         sep = "printf '\\n'\n" if i else ""
         parts.append(
-            f"{sep}printf '$ %s\\n' {q}\n"
+            f"{sep}printf '$ %s\\n' {qs}\n"
             f"eval {q}\n"
             "rc=$?; [ $rc -eq 0 ] || printf '# exit %d\\n' $rc\n"
         )
@@ -226,12 +230,22 @@ def main(argv=None):
         note(f"snip: couldn't save commands for -e: {e}", "33")
 
     aliases = parse_aliases(os.environ.get("SNIP_ALIASES", ""))
-    commands = [expand_aliases(c, aliases) for c in commands]
+    shown = display_aliases(aliases)
+    commands = [
+        (expand_aliases(c, shown), expand_aliases(c, aliases)) for c in commands
+    ]
+    hub_cmds = [i for i, (_, actual) in enumerate(commands, 1) if uses_hub_only(actual)]
 
     out = sanitize(run(commands))
     if out and not out.endswith("\n"):
         out += "\n"
     lines = out.splitlines()
+
+    if hub_cmds:
+        which = (
+            f" in command {', '.join(map(str, hub_cmds))}" if len(commands) > 1 else ""
+        )
+        note(f"snip: hub-only syntax{which}; confirm before sharing", "33")
 
     hits = [i for i, line in enumerate(lines, 1) if SECRET_RE.search(line)]
     blocked = bool(hits) and not args.f
