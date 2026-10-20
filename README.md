@@ -69,6 +69,15 @@ you can check the transcript before sharing it.
 | `-n` | print the transcript to stdout instead of copying |
 | `-e` | edit the previous commands in `$VISUAL`/`$EDITOR`, then run |
 
+Output also streams to stderr while the commands run, so slow commands show
+progress. With `-n` that means the transcript appears twice in a terminal. That is
+intended for the cases `-n` is for:
+
+```sh
+snip -n 'make test' > transcript.txt   # progress on screen, transcript in the file
+snip -n 'make test' 2>/dev/null        # quiet: transcript only
+```
+
 The commands of each run are saved as typed (aliases unexpanded) in
 `${XDG_STATE_HOME:-~/.local/state}/snip/last.sh`, readable only by you. A
 multi-line command passed as a single argument without `\` continuations comes
