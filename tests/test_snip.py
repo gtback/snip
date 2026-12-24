@@ -239,3 +239,29 @@ def test_init(shell, capsys):
 
 def test_init_bad_shell():
     assert cli.main(["init", "fish"]) == 2
+
+
+def _fake_tty(monkeypatch, tmp_path):
+    tty = tmp_path / "tty"
+    tty.write_text("")
+    real_open = open
+    monkeypatch.setattr(
+        "builtins.open",
+        lambda p, *a, **k: real_open(tty if p == "/dev/tty" else p, *a, **k),
+    )
+    monkeypatch.setenv("SSH_TTY", "/dev/pts/1")
+    return tty
+
+
+def test_copy_osc52_over_ssh(monkeypatch, tmp_path):
+    tty = _fake_tty(monkeypatch, tmp_path)
+    monkeypatch.delenv("TMUX", raising=False)
+    cli.copy("hi")
+    assert tty.read_text() == "\x1b]52;c;aGk=\x07"
+
+
+def test_copy_osc52_tmux_wraps(monkeypatch, tmp_path):
+    tty = _fake_tty(monkeypatch, tmp_path)
+    monkeypatch.setenv("TMUX", "/tmp/tmux-1/default,1,0")
+    cli.copy("hi")
+    assert tty.read_text() == "\x1bPtmux;\x1b\x1b]52;c;aGk=\x07\x1b\\"

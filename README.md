@@ -83,7 +83,12 @@ The commands of each run are saved as typed (aliases unexpanded) in
 multi-line command passed as a single argument without `\` continuations comes
 back from `-e` as separate lines.
 
-Clipboard: `pbcopy`, else `wl-copy`, else `xclip`.
+Clipboard: `pbcopy`, else `wl-copy`, else `xclip`, else an OSC 52 escape
+sequence written to the terminal. Over SSH (`SSH_TTY` or `SSH_CONNECTION` set)
+OSC 52 is used first, so the transcript lands in your local clipboard rather
+than the remote one. Your terminal must allow it (iTerm2: "Applications in
+terminal may access clipboard"). Inside tmux, set `set-clipboard on` and
+`allow-passthrough on`. Some terminals limit the payload size.
 
 ## Shell integration
 

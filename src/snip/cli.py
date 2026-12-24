@@ -7,6 +7,7 @@ carry over, with no aliases, functions or prompt from the user's shell.
 """
 
 import argparse
+import base64
 import os
 import re
 import shlex
@@ -168,12 +169,34 @@ def save_last(commands):
         f.write("\n".join(commands) + "\n")
 
 
+def copy_osc52(text):
+    """Set the clipboard of the local terminal with an OSC 52 escape sequence."""
+    seq = "\x1b]52;c;" + base64.b64encode(text.encode()).decode() + "\x07"
+    if os.environ.get("TMUX"):
+        seq = "\x1bPtmux;" + seq.replace("\x1b", "\x1b\x1b") + "\x1b\\"
+    try:
+        with open("/dev/tty", "w") as tty:
+            tty.write(seq)
+    except OSError as e:
+        raise RuntimeError(f"can't write OSC 52 to the terminal: {e}") from e
+
+
 def copy(text):
+    # Over SSH a clipboard tool would fill the remote clipboard, not yours.
+    remote = bool(os.environ.get("SSH_TTY") or os.environ.get("SSH_CONNECTION"))
+    if remote:
+        return copy_osc52(text)
     for cmd in (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"]):
         if shutil.which(cmd[0]):
             subprocess.run(cmd, input=text.encode(), check=True)
             return
-    raise RuntimeError("no clipboard tool found (pbcopy, wl-copy, xclip)")
+    try:
+        copy_osc52(text)
+    except RuntimeError:
+        raise RuntimeError(
+            "no clipboard tool found (pbcopy, wl-copy, xclip) and no terminal "
+            "for OSC 52"
+        ) from None
 
 
 def main(argv=None):
