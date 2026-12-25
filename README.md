@@ -37,6 +37,34 @@ copies the result to the clipboard.
 pipx install .        # or: uv tool install .
 ```
 
+### On a remote machine
+
+`snip` has no dependencies and needs Python 3.9 or later. On a bare Ubuntu or
+Raspberry Pi OS host, install it straight from GitHub:
+
+```sh
+sudo apt install -y pipx git
+pipx ensurepath
+pipx install git+https://github.com/gtback/snip
+echo 'eval "$(snip init bash)"' >> ~/.bashrc
+exec bash -l
+```
+
+`apt install pipx` needs Ubuntu 22.04 or Raspberry Pi OS Bookworm, or later.
+Otherwise use `uv`, which fetches its own Python and needs no apt package:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install git+https://github.com/gtback/snip
+```
+
+To skip `git`, install the tarball instead:
+`pipx install https://github.com/gtback/snip/archive/refs/heads/main.tar.gz`.
+
+Over SSH, `snip` copies with OSC 52 so the transcript lands in your local
+clipboard (see Clipboard under Usage). Update with `pipx upgrade snip` or
+`uv tool upgrade snip`.
+
 ## Usage
 
 ```sh
