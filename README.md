@@ -51,7 +51,9 @@ exec bash -l
 ```
 
 `apt install pipx` needs Ubuntu 22.04 or Raspberry Pi OS Bookworm, or later.
-Otherwise use `uv`, which fetches its own Python and needs no apt package:
+The pipx on older releases (0.12 on Bullseye) can't install from a URL and
+crashes on Python 3.9. There, use `uv`, which fetches its own Python and needs
+no apt package:
 
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh
