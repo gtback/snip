@@ -105,32 +105,52 @@ def read_editor(initial=""):
             return f.read()
 
 
-def build_driver(commands):
+# Sets _snip_now to microseconds. EPOCHREALTIME needs bash 5; the macOS system
+# bash (3.2) falls back to whole seconds.
+NOW = (
+    '_snip_now() { if [ -n "${EPOCHREALTIME-}" ]; then '
+    '_snip_now=${EPOCHREALTIME/[.,]/}; else _snip_now=$((SECONDS * 1000000)); fi; }\n'
+)
+
+
+def build_driver(commands, min_time=None):
     """Bash script that echoes each command, runs it, and reports failures.
 
     Each command is a (shown, run) pair; they differ when aliases are displayed
-    differently from how they run.
+    differently from how they run. With `min_time` (seconds), a command that took
+    at least that long is followed by a `# took N.Ns` line.
     """
-    parts = []
+    parts = [NOW] if min_time is not None else []
+    limit = int((min_time or 0) * 1_000_000)
     for i, (shown, cmd) in enumerate(commands):
         q, qs = shlex.quote(cmd), shlex.quote(shown)
         # Blank line between commands, none before the first.
         sep = "printf '\\n'\n" if i else ""
+        timed = min_time is not None
         parts.append(
             f"{sep}printf '$ %s\\n' {qs}\n"
-            f"eval {q}\n"
-            "rc=$?; [ $rc -eq 0 ] || printf '# exit %d\\n' $rc\n"
+            + ("_snip_now; _snip_t0=$_snip_now\n" if timed else "")
+            + f"eval {q}\n"
+            + "rc=$?\n"
+            + ("_snip_now; _snip_dt=$((_snip_now - _snip_t0))\n" if timed else "")
+            + "[ $rc -eq 0 ] || printf '# exit %d\\n' $rc\n"
+            + (
+                f"[ $_snip_dt -lt {limit} ] || printf '# took %d.%ds\\n' "
+                "$((_snip_dt / 1000000)) $((_snip_dt % 1000000 / 100000))\n"
+                if timed
+                else ""
+            )
         )
     return "".join(parts)
 
 
-def run(commands):
+def run(commands, min_time=None):
     """Run commands in one clean bash, streaming output to stderr; return it."""
     skip = ("BASH_ENV", "ENV", "SNIP_ALIASES")
     env = {k: v for k, v in os.environ.items() if k not in skip}
     env.update(PAGER="cat", GIT_PAGER="cat", AWS_PAGER="", NO_COLOR="1")
     proc = subprocess.Popen(
-        ["bash", "--noprofile", "--norc", "-c", build_driver(commands)],
+        ["bash", "--noprofile", "--norc", "-c", build_driver(commands, min_time)],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -222,10 +242,29 @@ def main(argv=None):
         action="store_true",
         help="edit the previous commands in $EDITOR, then run",
     )
+    ap.add_argument(
+        "-t",
+        "--time",
+        nargs="?",
+        const="0",
+        metavar="SECS",
+        help="add a '# took N.Ns' line after each command, or only after those "
+        "that took at least SECS (attach the value: -t5 or --time=5)",
+    )
     ap.add_argument("-V", "--version", action="version", version=__version__)
     args = ap.parse_args(argv)
     if args.edit and args.commands:
         ap.error("-e can't be combined with commands")
+    min_time = None
+    if args.time is not None:
+        try:
+            min_time = float(args.time)
+        except ValueError:
+            # `snip -t 'make test'`: the optional value was really the first command.
+            args.commands.insert(0, args.time)
+            min_time = 0.0
+        if not 0 <= min_time < 1e9:
+            ap.error("-t SECS must be a non-negative number")
 
     try:
         if args.edit:
@@ -259,7 +298,7 @@ def main(argv=None):
     ]
     hub_cmds = [i for i, (_, actual) in enumerate(commands, 1) if uses_hub_only(actual)]
 
-    out = sanitize(run(commands))
+    out = sanitize(run(commands, min_time))
     if out and not out.endswith("\n"):
         out += "\n"
     lines = out.splitlines()

@@ -98,6 +98,7 @@ you can check the transcript before sharing it.
 | `-f` | copy even if a secret pattern matched |
 | `-n` | print the transcript to stdout instead of copying |
 | `-e` | edit the previous commands in `$VISUAL`/`$EDITOR`, then run |
+| `-t[SECS]` | add a `# took 3.2s` line after each command, or only after those that took at least `SECS` |
 
 Output also streams to stderr while the commands run, so slow commands show
 progress. With `-n` that means the transcript appears twice in a terminal. That is

@@ -55,6 +55,31 @@ def test_status_colored_on_tty(clip, monkeypatch):
     assert "".join(got).startswith("\x1b[1;36msnip: hi\x1b[0m")
 
 
+def test_time_all_commands(clip):
+    cli.main(["-t", "sleep 0.2", "true"])
+    assert clip[0] == "$ sleep 0.2\n# took 0.2s\n\n$ true\n# took 0.0s\n"
+
+
+def test_time_threshold_and_exit(clip):
+    cli.main(["--time=0.2", "sleep 0.3; false", "true"])
+    assert clip[0] == "$ sleep 0.3; false\n# exit 1\n# took 0.3s\n\n$ true\n"
+
+
+def test_time_value_must_be_numeric_else_command(clip):
+    cli.main(["-t", "echo hi"])
+    assert clip[0].startswith("$ echo hi\nhi\n# took ")
+
+
+def test_time_off_by_default(clip):
+    cli.main(["true"])
+    assert "took" not in clip[0]
+
+
+def test_time_rejects_negative(clip):
+    with pytest.raises(SystemExit):
+        cli.main(["--time=-1", "true"])
+
+
 def test_state_persists(clip):
     cli.main(["cd /", "pwd"])
     assert clip[0] == "$ cd /\n\n$ pwd\n/\n"
@@ -152,7 +177,7 @@ def test_git_aliased_to_hub_shows_git(clip, monkeypatch, tmp_path, capsys):
 
 def test_hub_warning_omits_number_for_one_command(clip, monkeypatch, capsys):
     monkeypatch.setenv("SNIP_ALIASES", "alias git=hub\n")
-    monkeypatch.setattr(cli, "run", lambda commands: "")
+    monkeypatch.setattr(cli, "run", lambda commands, min_time=None: "")
     cli.main(["git pr"])
     assert "snip: hub-only syntax; confirm before sharing\n" in capsys.readouterr().err
 
